@@ -3,7 +3,6 @@ import importlib
 import ipaddress
 import json
 import os
-import time
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from typing import Any
@@ -400,8 +399,6 @@ def _lookup(event: dict[str, Any], context: Any) -> tuple[int, dict[str, Any]]:
     if city_updated is not None:
         response_payload["geolite2-city.mmdb"] = city_updated
 
-    now_utc = datetime.fromtimestamp(time.time(), tz=UTC).isoformat().replace("+00:00", "Z")
-    response_payload["timestamp_utc"] = now_utc
     response_payload["region"] = os.environ.get("AWS_REGION")
 
     return 200, _compact_dict(response_payload)

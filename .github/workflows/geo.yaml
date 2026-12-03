@@ -60,3 +60,4 @@ jobs:
       - run: pip install -r requirements.txt --upgrade
       - run: python -m unittest discover -s tests -p 'test_*.py'
       - run: cdk deploy GeoDownload --require-approval never
+      - run: python scripts/invoke_download.py

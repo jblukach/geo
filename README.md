@@ -2,6 +2,14 @@
 
 Geo enriches IPv4 and IPv6 addresses with ASN ownership and GeoLite2 city data. It works as a conventional HTTP API, an MCP tool, and a Lambda function invoked by other workloads.
 
+## MaxMind attribution
+
+GeoLite2 licensing requires attribution:
+
+> This product includes GeoLite2 data created by MaxMind, available from [https://www.maxmind.com](https://www.maxmind.com/).
+
+See the [GeoLite2 documentation](https://dev.maxmind.com/geoip/geolite2-free-geolocation-data) for database details and licensing.
+
 Each successful lookup includes:
 
 - `asn.id`, `asn.org`, and `asn.net` from GeoLite2 ASN.
@@ -96,30 +104,29 @@ For in-process Python callers, import `lookup` from `search.search` and call `lo
     ],
     "requested_count": 1,
     "attribution": "This product includes GeoLite2 data created by MaxMind, available from https://www.maxmind.com.",
-    "timestamp_utc": "2026-08-19T00:00:00Z",
     "region": "us-east-1"
 }
 ```
 
-The `geolite2-asn.mmdb` and `geolite2-city.mmdb` fields are included when database metadata is available. `timestamp_utc` is when the request was served, not a database version.
+The `geolite2-asn.mmdb` and `geolite2-city.mmdb` fields are included when database metadata is available.
 
 ## Deployment
 
 The `geodownload` function in `us-east-2` runs hourly, packages the GeoLite2 databases with `search.py`, and pushes the result to the `search` function in `us-east-1`, `us-east-2`, and `us-west-2` with `update_function_code`.
 
-Because `GeoDownload` is implemented as a `TriggerFunction` and depends on all search stacks, running `cdk deploy` automatically triggers `geodownload` as the final step of deployment to seed the databases across all regions:
+The deployment trigger waits until `search.py` has been staged. It runs when created or when the downloader changes, but not on every deployment. To ensure all search functions are repackaged after deploying locally, run:
 
 ```bash
-cdk deploy --profile geo --all
+cdk deploy --profile geo --all && python scripts/invoke_download.py --profile geo
 ```
 
-If needed, `geodownload` can still be invoked manually:
+The GitHub workflow invokes the downloader after deploying all stacks. The same command can also be used to invoke it manually:
 
 ```bash
-aws lambda invoke --function-name geodownload --region us-east-2 --profile geo response.json
+python scripts/invoke_download.py --profile geo
 ```
 
-The function raises an error naming the region and reason if any of the three updates fails, so a non-empty `FunctionError` in the response means the databases did not reach every region.
+The command fails if the invocation or any regional update fails. Search functions may briefly lack their database files between the search stack deployment and the completed downloader invocation.
 
 ## Limits and Development
 
@@ -130,6 +137,4 @@ Run the tests with:
 ```bash
 python -m unittest discover -s tests -v
 ```
-
-GeoLite2 data is created by MaxMind. See the [GeoLite2 documentation](https://dev.maxmind.com/geoip/geolite2-free-geolocation-data) for database details and licensing.
 

@@ -27,7 +27,7 @@ class GeoStack(Stack):
             assumed_by = _iam.WebIdentityPrincipal(provider.open_id_connect_provider_arn).with_conditions(
                 {
                     "StringLike": {
-                        "token.actions.githubusercontent.com:sub": "repo:jblukach/geo:*"
+                        "token.actions.githubusercontent.com:sub": "repo:jblukach@84751182/geo@442755467:*"
                     }
                 }
             )
@@ -38,6 +38,17 @@ class GeoStack(Stack):
                 'ReadOnlyAccess'
             )
         )   
+
+        github.add_to_policy(
+            _iam.PolicyStatement(
+                actions = [
+                    'lambda:InvokeFunction'
+                ],
+                resources = [
+                    'arn:aws:lambda:us-east-2:'+str(account)+':function:geodownload'
+                ]
+            )
+        )
 
         github.add_to_policy(
             _iam.PolicyStatement(

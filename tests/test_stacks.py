@@ -1,6 +1,6 @@
 import unittest
 import aws_cdk as cdk
-from aws_cdk.assertions import Template
+from aws_cdk.assertions import Match, Template
 
 from geo.geo_download import GeoDownload
 from geo.geo_search_use1 import GeoSearchUSE1
@@ -60,6 +60,36 @@ class StackTests(unittest.TestCase):
                 "InvocationType": "RequestResponse",
             },
         )
+        deployment_id = next(iter(template.find_resources("Custom::CDKBucketDeployment")))
+        trigger = next(iter(template.find_resources("Custom::Trigger").values()))
+        self.assertIn(deployment_id, trigger["DependsOn"])
+
+    def test_github_can_invoke_downloader(self):
+        template = Template.from_stack(self.geo_stack)
+        template.has_resource_properties(
+            "AWS::IAM::Policy",
+            {
+                "PolicyDocument": {
+                    "Statement": Match.array_with([
+                        Match.object_like({
+                            "Action": "lambda:InvokeFunction",
+                            "Effect": "Allow",
+                            "Resource": "arn:aws:lambda:us-east-2:123456789012:function:geodownload",
+                        })
+                    ])
+                }
+            },
+        )
+
+    def test_download_stack_has_no_requests_layer(self):
+        template = Template.from_stack(self.download_stack)
+        layers = template.find_resources("AWS::Lambda::LayerVersion")
+        self.assertFalse(any(layer["Properties"].get("LayerName") == "requests"
+                             for layer in layers.values()))
+        functions = template.find_resources("AWS::Lambda::Function")
+        download = next(resource for resource in functions.values()
+                        if resource["Properties"].get("FunctionName") == "geodownload")
+        self.assertNotIn("Layers", download["Properties"])
 
     def test_download_stack_dependencies(self):
         dependencies = self.download_stack.dependencies

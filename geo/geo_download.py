@@ -1,5 +1,3 @@
-import datetime
-
 from aws_cdk import (
     Duration,
     RemovalPolicy,
@@ -27,10 +25,6 @@ class GeoDownload(Stack):
 
         account = Stack.of(self).account
 
-        year = datetime.datetime.now(datetime.UTC).strftime('%Y')
-        month = datetime.datetime.now(datetime.UTC).strftime('%m')
-        day = datetime.datetime.now(datetime.UTC).strftime('%d')
-
     ### PARAMETERS ###
 
         organization = _ssm.StringParameter.from_string_parameter_attributes(
@@ -55,11 +49,6 @@ class GeoDownload(Stack):
         )
 
     ### S3 BUCKETS ###
-
-        bucket = _s3.Bucket.from_bucket_name(
-            self, 'bucket',
-            bucket_name = 'packages-use2-lukach-io'
-        )
 
         use1 = _s3.Bucket.from_bucket_name(
             self, 'use1',
@@ -130,25 +119,6 @@ class GeoDownload(Stack):
 
         staged.add_to_resource_policy(object_policy_one)
 
-    ### LAMBDA LAYER ###
-
-        requests = _lambda.LayerVersion(
-            self, 'requests',
-            layer_version_name = 'requests',
-            description = str(year)+'-'+str(month)+'-'+str(day)+' deployment',
-            code = _lambda.Code.from_bucket(
-                bucket = bucket,
-                key = 'requests.zip'
-            ),
-            compatible_architectures = [
-                _lambda.Architecture.ARM_64
-            ],
-            compatible_runtimes = [
-                _lambda.Runtime.PYTHON_3_13
-            ],
-            removal_policy = RemovalPolicy.DESTROY
-        )
-
     ### SECRET MANAGER ###
 
         secret = _secrets.Secret(
@@ -203,6 +173,7 @@ class GeoDownload(Stack):
             architecture = _lambda.Architecture.ARM_64,
             code = _lambda.Code.from_asset('download'),
             handler = 'download.handler',
+            execute_after = [deployment],
             environment = dict(
                 S3_STAGED = staged.bucket_name,
                 S3_USE1 = use1.bucket_name,
@@ -218,10 +189,7 @@ class GeoDownload(Stack):
             ephemeral_storage_size = Size.gibibytes(1),
             timeout = Duration.seconds(900),
             memory_size = 2048,
-            role = role,
-            layers = [
-                requests
-            ]
+            role = role
         )
 
         logs = _logs.LogGroup(

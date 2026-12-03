@@ -71,6 +71,7 @@ class SearchHandlerTests(unittest.TestCase):
         self.assertEqual(response['statusCode'], 200)
         body = json.loads(response['body'])
         self.assertEqual(body['requested_count'], 2)
+        self.assertNotIn('timestamp_utc', body)
         self.assertEqual([entry['ip'] for entry in body['results']], ['198.51.100.1', '198.51.100.2'])
         self.assertEqual(
             body['results'][0]['asn'],
@@ -150,12 +151,12 @@ class SearchHandlerTests(unittest.TestCase):
         response = self._invoke({'ips': ['198.51.100.1']}, context=_Context(), MIN_REMAINING_TIME_MS='500')
         self.assertIn('Insufficient processing time remaining', response['error'])
 
-    def test_outputs_utc_timestamps(self):
+    def test_database_timestamps_without_request_timestamp(self):
         response = self._invoke({'ips': ['198.51.100.1']})
         body = response
         self.assertTrue(body['geolite2-asn.mmdb'].endswith('Z'))
         self.assertTrue(body['geolite2-city.mmdb'].endswith('Z'))
-        self.assertTrue(body['timestamp_utc'].endswith('Z'))
+        self.assertNotIn('timestamp_utc', body)
 
     def test_direct_lambda_event_returns_lookup_payload(self):
         response = self._invoke({'ips': ['198.51.100.1']})
@@ -199,6 +200,8 @@ class SearchHandlerTests(unittest.TestCase):
         )
         call_payload = json.loads(call_response['body'])
         self.assertEqual(call_payload['result']['structuredContent']['results'][0]['ip'], '198.51.100.1')
+        self.assertNotIn('timestamp_utc', call_payload['result']['structuredContent'])
+        self.assertNotIn('timestamp_utc', json.loads(call_payload['result']['content'][0]['text']))
 
 
 if __name__ == '__main__':
