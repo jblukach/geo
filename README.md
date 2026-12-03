@@ -120,7 +120,7 @@ The deployment trigger waits until `search.py` has been staged. It runs when cre
 cdk deploy --profile geo --all && python scripts/invoke_download.py --profile geo
 ```
 
-The GitHub workflow invokes the downloader after deploying all stacks. The same command can also be used to invoke it manually:
+The GitHub workflow deploys the search stacks first, then deploys the downloader stack without redeploying its dependencies and invokes the downloader. The same command can also be used to invoke it manually:
 
 ```bash
 python scripts/invoke_download.py --profile geo
