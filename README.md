@@ -68,17 +68,18 @@ The deployed function is named `search`. A direct event contains the same input 
 ```python
 import boto3
 import json
+import os
 
 client = boto3.client("lambda", region_name="us-east-1")
 response = client.invoke(
-        FunctionName="search",
+        FunctionName=os.environ["GEO_SEARCH_FUNCTION_ARN"],
         InvocationType="RequestResponse",
         Payload=json.dumps({"ips": ["1.1.1.1", "8.8.8.8"]}),
 )
 payload = json.load(response["Payload"])
 ```
 
-The caller's Lambda execution role needs `lambda:InvokeFunction` for the `search` function ARN. The CDK stacks grant invoke access to principals in the configured AWS Organization; cross-organization callers require an explicit resource-policy grant.
+Set `GEO_SEARCH_FUNCTION_ARN` to the `search` function ARN in the target region. The caller's Lambda execution role needs `lambda:InvokeFunction` for that ARN. The CDK stacks grant direct invoke access to the accounts specified by the regional `/account/agent` and `/account/beta` Systems Manager parameters.
 
 For in-process Python callers, import `lookup` from `search.search` and call `lookup({"ips": [...]})`.
 

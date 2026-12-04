@@ -99,6 +99,59 @@ class StackTests(unittest.TestCase):
         self.assertIn("GeoSearchUSE2", dep_stack_names)
         self.assertIn("GeoStack", dep_stack_names)
 
+    def test_search_account_invoke_permissions(self):
+        for stack in (self.search_use1, self.search_use2, self.search_usw2):
+            with self.subTest(region=stack.region):
+                template = Template.from_stack(stack)
+                parameters = template.to_json()["Parameters"]
+                permissions = [
+                    resource["Properties"]
+                    for resource in template.find_resources("AWS::Lambda::Permission").values()
+                ]
+                search_id = next(
+                    logical_id for logical_id, resource in
+                    template.find_resources("AWS::Lambda::Function").items()
+                    if resource["Properties"].get("FunctionName") == "search"
+                )
+                self.assertNotIn(
+                    "/organization/id",
+                    [parameter.get("Default") for parameter in parameters.values()],
+                )
+                self.assertFalse(any("PrincipalOrgID" in permission for permission in permissions))
+                for name in ("/account/agent", "/account/beta"):
+                    parameter_id = next(
+                        logical_id for logical_id, parameter in parameters.items()
+                        if parameter.get("Default") == name
+                        and parameter.get("Type") == "AWS::SSM::Parameter::Value<String>"
+                    )
+                    self.assertIn(
+                        {
+                            "Action": "lambda:InvokeFunction",
+                            "FunctionName": {"Fn::GetAtt": [search_id, "Arn"]},
+                            "Principal": {"Ref": parameter_id},
+                        },
+                        permissions,
+                    )
+                template.has_resource_properties(
+                    "AWS::Lambda::Permission",
+                    {
+                        "Action": "lambda:InvokeFunction",
+                        "FunctionName": {"Fn::GetAtt": [search_id, "Arn"]},
+                        "Principal": "apigateway.amazonaws.com",
+                        "SourceAccount": {"Ref": "apiaccountParameter"},
+                        "SourceArn": {
+                            "Fn::Join": [
+                                "",
+                                [
+                                    f"arn:aws:execute-api:{stack.region}:",
+                                    {"Ref": "apiaccountParameter"},
+                                    ":*/*/*/geo*",
+                                ],
+                            ]
+                        },
+                    },
+                )
+
 
 if __name__ == "__main__":
     unittest.main()

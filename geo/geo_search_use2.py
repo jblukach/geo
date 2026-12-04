@@ -25,14 +25,19 @@ class GeoSearchUSE2(Stack):
 
     ### PARAMETERS ###
 
-        organization = _ssm.StringParameter.from_string_parameter_attributes(
-            self, 'organization',
-            parameter_name = '/organization/id'
-        )
-
         apiaccount = _ssm.StringParameter.from_string_parameter_attributes(
             self, 'apiaccount',
             parameter_name = '/account/api'
+        )
+
+        agentaccount = _ssm.StringParameter.from_string_parameter_attributes(
+            self, 'agentaccount',
+            parameter_name = '/account/agent'
+        )
+
+        betaaccount = _ssm.StringParameter.from_string_parameter_attributes(
+            self, 'betaaccount',
+            parameter_name = '/account/beta'
         )
 
     ### S3 BUCKET ###
@@ -106,7 +111,11 @@ class GeoSearchUSE2(Stack):
         )
 
         search.grant_invoke(
-            _iam.OrganizationPrincipal(organization.string_value)
+            _iam.AccountPrincipal(agentaccount.string_value)
+        )
+
+        search.grant_invoke(
+            _iam.AccountPrincipal(betaaccount.string_value)
         )
 
         search.add_permission(
